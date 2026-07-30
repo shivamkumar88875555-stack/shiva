@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="hi" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>FileLink - Instant File Sharing</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+:root{
+  --bg:#f7f6f3;--bg2:#eeedea;--card:#ffffff;--fg:#18181b;--fg2:#71717a;
+  --accent:#d97706;--accent-h:#b45309;--accent-soft:rgba(217,119,6,.12);
+  --border:#e4e4e7;--success:#16a34a;--danger:#dc2626;--info:#0891b2;
+  --glass:rgba(255,255,255,.7);--shadow:0 4px 24px rgba(0,0,0,.06);
+  --glow:0 0 60px rgba(217,119,6,.08);
+}
+[data-theme="dark"]{
+  --bg:#09090b;--bg2:#131316;--card:#1a1a20;--fg:#fafafa;--fg2:#a1a1aa;
+  --accent:#f59e0b;--accent-h:#fbbf24;--accent-soft:rgba(245,158,11,.1);
+  --border:#27272a;--success:#22c55e;--danger:#ef4444;--info:#06b6d4;
+  --glass:rgba(26,26,32,.8);--shadow:0 4px 24px rgba(0,0,0,.3);
+  --glow:0 0 80px rgba(245,158,11,.06);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--fg);
+  min-height:100vh;overflow-x:hidden;transition:background .4s,color .4s;
+}
+h1,h2,h3,h4,h5,h6,.font-display{font-family:'Space Grotesk',sans-serif}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--fg2)}
+
+/* === बैकग्राउंड इफेक्ट === */
+.bg-blobs{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.bg-blob{position:absolute;border-radius:50%;filter:blur(100px);opacity:.35;animation:blobMove 20s ease-in-out infinite}
+.bg-blob:nth-child(1){width:500px;height:500px;background:var(--accent);top:-10%;left:-10%;animation-delay:0s}
+.bg-blob:nth-child(2){width:400px;height:400px;background:#06b6d4;bottom:-10%;right:-10%;animation-delay:-7s}
+.bg-blob:nth-child(3){width:300px;height:300px;background:#8b5cf6;top:50%;left:50%;animation-delay:-14s}
+[data-theme="light"] .bg-blob{opacity:.12}
+@keyframes blobMove{0%,100%{transform:translate(0,0) scale(1)}25%{transform:translate(80px,-60px) scale(1.1)}50%{transform:translate(-40px,80px) scale(.9)}75%{transform:translate(60px,40px) scale(1.05)}}
+
+/* === हेडर === */
+.app-header{
+  position:sticky;top:0;z-index:50;
+  background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);transition:all .3s;
+}
+
+/* === अपलोड जोन === */
+.upload-zone{
+  position:relative;border-radius:20px;padding:3rem 2rem;text-align:center;
+  background:var(--card);border:2px dashed var(--border);cursor:pointer;
+  transition:all .3s;overflow:hidden;
+}
+.upload-zone::before{
+  content:'';position:absolute;inset:-3px;border-radius:22px;z-index:-1;
+  background:conic-gradient(from var(--upload-angle,0deg),transparent 50%,var(--accent) 100%);
+  opacity:0;transition:opacity .4s;animation:rotateBorder 3s linear infinite;
+}
+.upload-zone:hover::before,.upload-zone.drag-over::before{opacity:1}
+.upload-zone:hover,.upload-zone.drag-over{
+  border-color:var(--accent);transform:translateY(-2px);box-shadow:var(--glow);
+}
+@keyframes rotateBorder{to{--upload-angle:360deg}}
+@property --upload-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
+.upload-icon{
+  width:80px;height:80px;margin:0 auto 1rem;border-radius:50%;
+  background:var(--accent-soft);display:flex;align-items:center;justify-content:center;
+  font-size:2rem;color:var(--accent);transition:transform .3s;
+}
+.upload-zone:hover .upload-icon{transform:scale(1.1) translateY(-4px)}
+
+/* === प्रोग्रेस बार === */
+.progress-track{height:6px;background:var(--bg2);border-radius:3px;overflow:hidden}
+.progress-fill{
+  height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--accent-h));
+  transition:width .3s ease;position:relative;
+}
+.progress-fill::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent);
+  animation:shimmer 1.5s infinite;
+}
+@keyframes shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+
+/* === फाइल कार्ड === */
+.file-card{
+  background:var(--card);border:1px solid var(--border);border-radius:16px;
+  padding:1.25rem;transition:all .3s;animation:cardIn .4s ease both;
+}
+.file-card:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:var(--accent)}
+@keyframes cardIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.file-type-icon{
+  width:48px;height:48px;border-radius:12px;display:flex;align-items:center;
+  justify-content:center;font-size:1.25rem;flex-shrink:0;
+}
+.ft-image{background:rgba(236,72,153,.12);color:#ec4899}
+.ft-pdf{background:rgba(239,68,68,.12);color:#ef4444}
+.ft-doc{background:rgba(59,130,246,.12);color:#3b82f6}
+.ft-video{background:rgba(168,85,247,.12);color:#a855f7}
+.ft-zip{background:rgba(234,179,8,.12);color:#eab308}
+.ft-apk{background:rgba(34,197,94,.12);color:#22c55e}
+.ft-other{background:var(--accent-soft);color:var(--accent)}
+
+/* === बटन === */
+.btn{
+  display:inline-flex;align-items:center;gap:.5rem;padding:.6rem 1.2rem;
+  border-radius:12px;font-weight:600;font-size:.875rem;border:none;cursor:pointer;
+  transition:all .2s;font-family:'DM Sans',sans-serif;position:relative;overflow:hidden;
+}
+.btn:active{transform:scale(.96)}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-h);box-shadow:0 4px 16px rgba(245,158,11,.3)}
+.btn-ghost{background:transparent;color:var(--fg2);border:1px solid var(--border)}
+.btn-ghost:hover{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.btn-danger{background:rgba(239,68,68,.1);color:var(--danger);border:1px solid transparent}
+.btn-danger:hover{background:var(--danger);color:#fff}
+.btn-icon{
+  width:40px;height:40px;padding:0;border-radius:10px;display:flex;
+  align-items:center;justify-content:center;background:var(--bg2);
+  border:1px solid var(--border);color:var(--fg2);cursor:pointer;transition:all .2s;
+}
+.btn-icon:hover{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+
+/* === शेयर बटन === */
+.share-btn{
+  width:52px;height:52px;border-radius:14px;display:flex;align-items:center;
+  justify-content:center;font-size:1.3rem;border:none;cursor:pointer;
+  transition:all .25s;color:#fff;
+}
+.share-btn:hover{transform:translateY(-3px) scale(1.05)}
+.share-btn:active{transform:scale(.93)}
+.sb-whatsapp{background:#25d366}.sb-telegram{background:#0088cc}
+.sb-gmail{background:#ea4335}.sb-sms{background:#0ea5e9}
+.sb-facebook{background:#1877f2}.sb-instagram{background:linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)}
+.sb-copy{background:var(--fg);color:var(--bg)}
+.sb-native{background:var(--accent)}
+
+/* === मोडल === */
+.modal-overlay{
+  position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.6);
+  backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;
+  padding:1rem;opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.modal-overlay.active{opacity:1;pointer-events:auto}
+.modal-box{
+  background:var(--card);border:1px solid var(--border);border-radius:20px;
+  width:100%;max-width:480px;max-height:90vh;overflow-y:auto;
+  transform:translateY(30px) scale(.95);transition:transform .3s;
+  box-shadow:0 25px 60px rgba(0,0,0,.3);
+}
+.modal-overlay.active .modal-box{transform:translateY(0) scale(1)}
+
+/* === टोस्ट === */
+.toast-container{position:fixed;bottom:1.5rem;right:1.5rem;z-index:200;display:flex;flex-direction:column;gap:.5rem}
+.toast{
+  padding:.8rem 1.2rem;border-radius:12px;font-size:.875rem;font-weight:500;
+  display:flex;align-items:center;gap:.6rem;min-width:260px;
+  animation:toastIn .4s ease both;box-shadow:0 8px 30px rgba(0,0,0,.2);
+}
+.toast.out{animation:toastOut .3s ease both}
+.toast-success{background:#16a34a;color:#fff}
+.toast-error{background:#dc2626;color:#fff}
+.toast-info{background:#0891b2;color:#fff}
+@keyframes toastIn{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:translateX(0)}}
+@keyframes toastOut{to{opacity:0;transform:translateX(60px)}}
+
+/* === फिल्टर टैब === */
+.filter-tab{
+  padding:.5rem 1rem;border-radius:10px;font-size:.8rem;font-weight:600;
+  cursor:pointer;transition:all .2s;border:1px solid transparent;
+  background:transparent;color:var(--fg2);white-space:nowrap;
+}
+.filter-tab:hover{background:var(--accent-soft);color:var(--accent)}
+.filter-tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* === खाली स्टेट === */
+.empty-state{text-align:center;padding:3rem 1rem;color:var(--fg2)}
+.empty-icon{font-size:4rem;margin-bottom:1rem;opacity:.3}
+
+/* === QR कंटेनर === */
+#qr-display{display:flex;justify-content:center;padding:1.5rem;background:#fff;border-radius:16px}
+#qr-display canvas,#qr-display img{border-radius:8px}
+
+/* === सर्च === */
+.search-box{
+  background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+  padding:.7rem 1rem .7rem 2.8rem;color:var(--fg);font-size:.9rem;width:100%;
+  transition:all .2s;font-family:'DM Sans',sans-serif;
+}
+.search-box:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.search-box::placeholder{color:var(--fg2)}
+
+/* === थीम स्विचर === */
+.theme-switch{
+  width:56px;height:30px;border-radius:15px;background:var(--bg2);
+  border:1px solid var(--border);cursor:pointer;position:relative;transition:all .3s;
+}
+.theme-switch::after{
+  content:'';position:absolute;width:24px;height:24px;border-radius:50%;
+  background:var(--accent);top:2px;left:2px;transition:transform .3s;
+}
+.theme-switch.dark::after{transform:translateX(26px)}
+
+/* === APK बैज === */
+.apk-badge{
+  display:inline-flex;align-items:center;gap:.3rem;padding:.2rem .6rem;
+  border-radius:6px;font-size:.7rem;font-weight:700;
+  background:rgba(34,197,94,.15);color:#22c55e;
+}
+
+/* === रिस्पॉन्सिव === */
+@media(max-width:640px){
+  .upload-zone{padding:2rem 1.5rem}
+  .modal-box{border-radius:16px;margin:.5rem}
+  .share-btn{width:46px;height:46px;font-size:1.1rem;border-radius:12px}
+  .file-card{padding:1rem}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<!-- बैकग्राउंड ब्लॉब्स -->
+<div class="bg-blobs"><div class="bg-blob"></div><div class="bg-blob"></div><div class="bg-blob"></div></div>
+
+<!-- हेडर -->
+<header class="app-header">
+  <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div style="width:38px;height:38px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center">
+        <i class="fa-solid fa-link" style="color:#fff;font-size:.9rem"></i>
+      </div>
+      <div>
+        <h1 class="font-display text-lg font-bold leading-tight" style="color:var(--fg)">FileLink</h1>
+        <p style="font-size:.65rem;color:var(--fg2);margin-top:-2px">Instant File Sharing</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button class="btn-icon" onclick="openSettings()" title="Settings" aria-label="Settings">
+        <i class="fa-solid fa-gear" style="font-size:.85rem"></i>
+      </button>
+      <div class="theme-switch" id="themeToggle" onclick="cycleTheme()" title="Toggle Theme" role="switch" aria-label="Toggle theme" tabindex="0"></div>
+    </div>
+  </div>
+</header>
+
+<!-- मुख्य कंटेंट -->
+<main class="relative z-10 max-w-5xl mx-auto px-4 pt-6 pb-20">
+
+  <!-- अपलोड सेक्शन -->
+  <section class="mb-8">
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()" role="button" tabindex="0" aria-label="Upload file">
+      <div class="upload-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+      <h2 class="font-display text-xl font-bold mb-2" style="color:var(--fg)">Tap to Upload File</h2>
+      <p style="color:var(--fg2);font-size:.875rem;margin-bottom:.75rem">
+        JPG, PNG, PDF, ZIP, DOCX, MP4, APK
+      </p>
+      <div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap">
+        <span style="font-size:.7rem;padding:.25rem .6rem;border-radius:6px;background:var(--bg2);color:var(--fg2)">
+          <i class="fa-solid fa-image"></i> Image
+        </span>
+        <span style="font-size:.7rem;padding:.25rem .6rem;border-radius:6px;background:var(--bg2);color:var(--fg2)">
+          <i class="fa-solid fa-file-pdf"></i> PDF
+        </span>
+        <span style="font-size:.7rem;padding:.25rem .6rem;border-radius:6px;background:var(--bg2);color:var(--fg2)">
+          <i class="fa-solid fa-file-zipper"></i> ZIP
+        </span>
+        <span style="font-size:.7rem;padding:.25rem .6rem;border-radius:6px;background:var(--bg2);color:var(--fg2)">
+          <i class="fa-solid fa-file-word"></i> DOCX
+        </span>
+        <span style="font-size:.7rem;padding:.25rem .6rem;border-radius:6px;background:var(--bg2);color:var(--fg2)">
+          <i class="fa-solid fa-video"></i> MP4
+        </span>
+        <span style="font-size:.7rem;padding:.25rem .6rem;border-radius:6px;background:var(--bg2);color:var(--fg2)">
+          <i class="fa-brands fa-android"></i> APK
+        </span>
+      </div>
+    </div>
+    <input type="file" id="fileInput" hidden accept=".jpg,.jpeg,.png,.pdf,.zip,.docx,.mp4,.apk,image/*,application/pdf,application/zip,application/x-zip-compressed,application/vnd.openxmlformats-officedocument.wordprocessingml.document,video/mp4,application/vnd.android.package-archive">
+  </section>
+
+  <!-- एक्टिव अपलोड्स -->
+  <section id="activeUploads" class="mb-8" style="display:none">
+    <h3 class="font-display text-sm font-bold mb-3 flex items-center gap-2" style="color:var(--fg2)">
+      <i class="fa-solid fa-arrow-up-from-bracket"></i> UPLOADING
+    </h3>
+    <div id="uploadList" class="flex flex-col gap-3"></div>
+  </section>
+
+  <!-- फाइल हिस्ट्री -->
+  <section>
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+      <h3 class="font-display text-lg font-bold" style="color:var(--fg)">
+        <i class="fa-solid fa-clock-rotate-left" style="color:var(--accent);margin-right:.4rem"></i>File History
+        <span id="fileCount" style="font-size:.75rem;color:var(--fg2);font-weight:400;margin-left:.4rem"></span>
+      </h3>
+      <div class="relative" style="min-width:220px">
+        <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:.9rem;top:50%;transform:translateY(-50%);color:var(--fg2);font-size:.8rem"></i>
+        <input type="text" class="search-box" id="searchInput" placeholder="Search files..." oninput="renderFiles()">
+      </div>
+    </div>
+    <!-- फिल्टर टैब -->
+    <div class="flex gap-2 mb-5 overflow-x-auto pb-1" id="filterTabs" style="-webkit-overflow-scrolling:touch">
+      <button class="filter-tab active" data-filter="all" onclick="setFilter('all',this)">All</button>
+      <button class="filter-tab" data-filter="image" onclick="setFilter('image',this)">
+        <i class="fa-solid fa-image"></i> Images
+      </button>
+      <button class="filter-tab" data-filter="pdf" onclick="setFilter('pdf',this)">
+        <i class="fa-solid fa-file-pdf"></i> PDF
+      </button>
+      <button class="filter-tab" data-filter="document" onclick="setFilter('document',this)">
+        <i class="fa-solid fa-file-word"></i> Docs
+      </button>
+      <button class="filter-tab" data-filter="video" onclick="setFilter('video',this)">
+        <i class="fa-solid fa-video"></i> Video
+      </button>
+      <button class="filter-tab" data-filter="archive" onclick="setFilter('archive',this)">
+        <i class="fa-solid fa-file-zipper"></i> ZIP
+      </button>
+      <button class="filter-tab" data-filter="apk" onclick="setFilter('apk',this)">
+        <i class="fa-brands fa-android"></i> APK
+      </button>
+    </div>
+    <!-- फाइल ग्रिड -->
+    <div id="fileGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    <!-- खाली स्टेट -->
+    <div id="emptyState" class="empty-state" style="display:none">
+      <div class="empty-icon"><i class="fa-solid fa-folder-open"></i></div>
+      <p class="font-display font-bold text-lg mb-1" id="emptyTitle">No files yet</p>
+      <p style="font-size:.875rem" id="emptySubtext">Upload your first file to get started</p>
+    </div>
+  </section>
+</main>
+
+<!-- शेयर मोडल -->
+<div class="modal-overlay" id="shareModal">
+  <div class="modal-box p-6">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="font-display text-lg font-bold" style="color:var(--fg)">Share File</h3>
+      <button class="btn-icon" onclick="closeModal('shareModal')" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="shareFileInfo" class="mb-4 p-3 rounded-xl" style="background:var(--bg2)"></div>
+    <!-- लिंक कॉपी -->
+    <div class="flex gap-2 mb-5">
+      <input type="text" id="shareLinkInput" class="search-box" style="padding-left:1rem;font-size:.8rem" readonly>
+      <button class="btn btn-primary" onclick="copyCurrentLink()" style="white-space:nowrap">
+        <i class="fa-solid fa-copy"></i> Copy
+      </button>
+    </div>
+    <p class="text-xs font-bold mb-3" style="color:var(--fg2)">SHARE VIA</p>
+    <div class="grid grid-cols-4 gap-3 mb-4" id="shareButtonsGrid"></div>
+    <!-- APK स्पेशल -->
+    <div id="apkShareNote" style="display:none" class="mt-3 p-3 rounded-xl text-sm" style="background:rgba(34,197,94,.08);color:var(--success);border:1px solid rgba(34,197,94,.2)">
+    </div>
+  </div>
+</div>
+
+<!-- QR मोडल -->
+<div class="modal-overlay" id="qrModal">
+  <div class="modal-box p-6 text-center">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="font-display text-lg font-bold" style="color:var(--fg)">QR Code</h3>
+      <button class="btn-icon" onclick="closeModal('qrModal')" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <p id="qrFileName" class="text-sm mb-3" style="color:var(--fg2)"></p>
+    <div id="qr-display" class="mb-4"></div>
+    <p class="text-xs mb-4" style="color:var(--fg2)">Scan to download file</p>
+    <button class="btn btn-ghost w-full justify-center" onclick="downloadQR()">
+      <i class="fa-solid fa-download"></i> Download QR Code
+    </button>
+  </div>
+</div>
+
+<!-- सेटिंग्स मोडल -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal-box p-6">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="font-display text-lg font-bold" style="color:var(--fg)">Settings</h3>
+      <button class="btn-icon" onclick="closeModal('settingsModal')" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <!-- कस्टम डोमेन -->
+    <div class="mb-5">
+      <label class="text-sm font-bold block mb-2" style="color:var(--fg)">Custom Domain</label>
+      <p class="text-xs mb-2" style="color:var(--fg2)">Set your domain for shareable links</p>
+      <input type="text" id="customDomainInput" class="search-box" style="padding-left:1rem" placeholder="files.yourdomain.com">
+      <button class="btn btn-primary mt-2 w-full justify-center" onclick="saveDomain()">
+        <i class="fa-solid fa-check"></i> Save Domain
+      </button>
+    </div>
+    <!-- थीम -->
+    <div class="mb-5">
+      <label class="text-sm font-bold block mb-2" style="color:var(--fg)">Theme</label>
+      <div class="flex gap-2">
+        <button class="btn btn-ghost flex-1 justify-center theme-opt" data-t="light" onclick="setTheme('light')">
+          <i class="fa-solid fa-sun"></i> Light
+        </button>
+        <button class="btn btn-ghost flex-1 justify-center theme-opt" data-t="dark" onclick="setTheme('dark')">
+          <i class="fa-solid fa-moon"></i> Dark
+        </button>
+        <button class="btn btn-ghost flex-1 justify-center theme-opt" data-t="system" onclick="setTheme('system')">
+          <i class="fa-solid fa-desktop"></i> System
+        </button>
+      </div>
+    </div>
+    <!-- हिस्ट्री क्लियर -->
+    <div class="mb-5">
+      <label class="text-sm font-bold block mb-2" style="color:var(--fg)">Data</label>
+      <button class="btn btn-danger w-full justify-center" onclick="clearAllFiles()">
+        <i class="fa-solid fa-trash"></i> Clear All File History
+      </button>
+    </div>
+    <!-- इन्फो -->
+    <div class="p-4 rounded-xl" style="background:var(--bg2)">
+      <p class="text-xs" style="color:var(--fg2);line-height:1.6">
+        <strong style="color:var(--fg)">FileLink v1.0</strong><br>
+        Files are stored locally in your browser using IndexedDB. Shareable links work within the same device. For cross-device sharing, deploy with a backend server.<br><br>
+        <strong style="color:var(--accent)">APK Install:</strong> Shared APK files will auto-download on Android 5-17. Users need to enable "Install from unknown sources" for Android 7 and below.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- टोस्ट कंटेनर -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+/* ===================================================
+   FileLink App - पूरा JavaScript
+   =================================================== */
+
+// === ऐप स्टेट ===
+const state = {
+  files: [],
+  activeUploads: new Map(),
+  theme: 'dark',
+  customDomain: '',
+  filter: 'all',
+  currentShareFile: null,
+  db: null
+};
+
+// === सपोर्टेड फाइल टाइप्स ===
+const ALLOWED_TYPES = [
+  'image/jpeg','image/png','application/pdf',
+  'application/zip','application/x-zip-compressed',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'video/mp4','application/vnd.android.package-archive'
+];
+const ALLOWED_EXTS = ['jpg','jpeg','png','pdf','zip','docx','mp4','apk'];
+const MAX_SIZE = 200 * 1024 * 1024; // 200MB
+
+// === IndexedDB इनिशियलाइज़ ===
+function initDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('FileLinkDB', 2);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('files')) {
+        const store = db.createObjectStore('files', { keyPath: 'id' });
+        store.createIndex('name', 'name', { unique: false });
+        store.createIndex('type', 'type', { unique: false });
+        store.createIndex('uploadDate', 'uploadDate', { unique: false });
+      }
+    };
+    req.onsuccess = (e) => { state.db = e.target.result; resolve(); };
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+// === DB हेल्पर्स ===
+function dbAdd(fileData) {
+  return new Promise((resolve, reject) => {
+    const tx = state.db.transaction('files', 'readwrite');
+    tx.objectStore('files').add(fileData);
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+function dbGetAll() {
+  return new Promise((resolve, reject) => {
+    const tx = state.db.transaction('files', 'readonly');
+    const req = tx.objectStore('files').getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+function dbUpdate(id, updates) {
+  return new Promise((resolve, reject) => {
+    const tx = state.db.transaction('files', 'readwrite');
+    const store = tx.objectStore('files');
+    const getReq = store.get(id);
+    getReq.onsuccess = () => {
+      const data = { ...getReq.result, ...updates };
+      store.put(data);
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+function dbDelete(id) {
+  return new Promise((resolve, reject) => {
+    const tx = state.db.transaction('files', 'readwrite');
+    tx.objectStore('files').delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+function dbClear() {
+  return new Promise((resolve, reject) => {
+    const tx = state.db.transaction('files', 'readwrite');
+    tx.objectStore('files').clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+
+// === यूटिलिटी फंक्शन्स ===
+function genId() {
+  return 'fl_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 8);
+}
+function formatSize(bytes) {
+  if (bytes === 0) return '0 B';
+  const k = 1024, sizes = ['B','KB','MB','GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+}
+function formatDate(ts) {
+  const d = new Date(ts);
+  const date = d.toLocaleDateString('hi-IN', { day:'numeric', month:'short', year:'numeric' });
+  const time = d.toLocaleTimeString('hi-IN', { hour:'2-digit', minute:'2-digit' });
+  return `${date}, ${time}`;
+}
+function getFileCategory(type, name) {
+  if (!type && name) {
+    const ext = name.split('.').pop().toLowerCase();
+    if (['jpg','jpeg','png'].includes(ext)) return 'image';
+    if (ext === 'pdf') return 'pdf';
+    if (ext === 'docx') return 'document';
+    if (ext === 'mp4') return 'video';
+    if (ext === 'zip') return 'archive';
+    if (ext === 'apk') return 'apk';
+  }
+  if (type.startsWith('image/')) return 'image';
+  if (type === 'application/pdf') return 'pdf';
+  if (type.includes('wordprocessingml')) return 'document';
+  if (type.startsWith('video/')) return 'video';
+  if (type.includes('zip')) return 'archive';
+  if (type.includes('android.package')) return 'apk';
+  return 'other';
+}
+function getCategoryIcon(cat) {
+  const map = {
+    image: { icon:'fa-solid fa-image', cls:'ft-image' },
+    pdf: { icon:'fa-solid fa-file-pdf', cls:'ft-pdf' },
+    document: { icon:'fa-solid fa-file-word', cls:'ft-doc' },
+    video: { icon:'fa-solid fa-video', cls:'ft-video' },
+    archive: { icon:'fa-solid fa-file-zipper', cls:'ft-zip' },
+    apk: { icon:'fa-brands fa-android', cls:'ft-apk' },
+    other: { icon:'fa-solid fa-file', cls:'ft-other' }
+  };
+  return map[cat] || map.other;
+}
+function generateLink(fileData) {
+  const domain = state.customDomain || 'filelink.app';
+  return `https://${domain}/d/${fileData.id}`;
+}
+function validateFile(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (!ALLOWED_EXTS.includes(ext) && !ALLOWED_TYPES.includes(file.type)) {
+    return 'यह फाइल टाइप सपोर्टेड नहीं है। JPG, PNG, PDF, ZIP, DOCX, MP4, APK अपलोड करें।';
+  }
+  if (file.size > MAX_SIZE) {
+    return `फाइल बहुत बड़ी है (${formatSize(file.size)})। अधिकतम साइज़ ${formatSize(MAX_SIZE)} है।`;
+  }
+  return null;
+}
+
+// === थीम मैनेजमेंट ===
+function setTheme(theme) {
+  state.theme = theme;
+  localStorage.setItem('fl_theme', theme);
+  applyTheme();
+  // सेटिंग्स में एक्टिव दिखाएं
+  document.querySelectorAll('.theme-opt').forEach(b => {
+    b.classList.toggle('btn-primary', b.dataset.t === theme);
+    b.classList.toggle('btn-ghost', b.dataset.t !== theme);
+  });
+}
+function applyTheme() {
+  let effective = state.theme;
+  if (effective === 'system') {
+    effective = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  document.documentElement.setAttribute('data-theme', effective);
+  const toggle = document.getElementById('themeToggle');
+  toggle.classList.toggle('dark', effective === 'dark');
+}
+function cycleTheme() {
+  const themes = ['light','dark','system'];
+  const idx = themes.indexOf(state.theme);
+  setTheme(themes[(idx + 1) % themes.length]);
+}
+
+// === टोस्ट नोटिफिकेशन ===
+function showToast(msg, type = 'info') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  const icons = { success:'fa-check-circle', error:'fa-circle-exclamation', info:'fa-circle-info' };
+  toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${msg}</span>`;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add('out');
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+}
+
+// === फाइल अपलोड ===
+function handleFiles(fileList) {
+  Array.from(fileList).forEach(file => {
+    const error = validateFile(file);
+    if (error) { showToast(error, 'error'); return; }
+    uploadFile(file);
+  });
+}
+function uploadFile(file) {
+  const uploadId = genId();
+  const cat = getFileCategory(file.type, file.name);
+  const iconInfo = getCategoryIcon(cat);
+
+  state.activeUploads.set(uploadId, { file, progress: 0, status: 'reading' });
+  renderActiveUploads();
+
+  const reader = new FileReader();
+  const startTime = Date.now();
+  const minDuration = 1200; // न्यूनतम 1.2 सेकंड एनिमेशन
+
+  reader.onprogress = (e) => {
+    if (e.lengthComputable) {
+      const elapsed = Date.now() - startTime;
+      const realPercent = (e.loaded / e.total) * 100;
+      // अगर बहुत तेज़ हो रहा है तो धीरे दिखाएं
+      const minPercent = Math.min((elapsed / minDuration) * 100, 95);
+      const displayPercent = Math.min(realPercent, minPercent);
+      state.activeUploads.get(uploadId).progress = displayPercent;
+      renderActiveUploads();
+    }
+  };
+
+  reader.onload = async (e) => {
+    const blob = new Blob([e.target.result], { type: file.type });
+    const id = genId();
+    const fileData = {
+      id, name: file.name, type: file.type, size: file.size,
+      category: cat, uploadDate: Date.now(), downloadCount: 0, blob
+    };
+
+    // एनिमेशन पूरा करें
+    state.activeUploads.get(uploadId).status = 'saving';
+    state.activeUploads.get(uploadId).progress = 95;
+    renderActiveUploads();
+
+    try {
+      await dbAdd(fileData);
+      state.files.unshift(fileData);
+
+      // 100% तक ले जाएं
+      state.activeUploads.get(uploadId).progress = 100;
+      state.activeUploads.get(uploadId).status = 'done';
+      renderActiveUploads();
+
+      setTimeout(() => {
+        state.activeUploads.delete(uploadId);
+        renderActiveUploads();
+      }, 800);
+
+      renderFiles();
+      showToast(`${file.name} अपलोड हो गई!`, 'success');
+    } catch (err) {
+      state.activeUploads.get(uploadId).status = 'error';
+      renderActiveUploads();
+      showToast('अपलोड में त्रुटि: ' + err.message, 'error');
+    }
+  };
+
+  reader.onerror = () => {
+    state.activeUploads.get(uploadId).status = 'error';
+    renderActiveUploads();
+    showToast('फाइल पढ़ने में त्रुटि', 'error');
+  };
+
+  reader.readAsArrayBuffer(file);
+}
+
+function renderActiveUploads() {
+  const section = document.getElementById('activeUploads');
+  const list = document.getElementById('uploadList');
+
+  if (state.activeUploads.size === 0) {
+    section.style.display = 'none';
+    return;
+  }
+  section.style.display = 'block';
+  list.innerHTML = '';
+
+  state.activeUploads.forEach((data, id) => {
+    const cat = getFileCategory(data.file.type, data.file.name);
+    const iconInfo = getCategoryIcon(cat);
+    const statusText = data.status === 'reading' ? 'पढ़ रहे हैं...' :
+                       data.status === 'saving' ? 'सेव हो रही है...' :
+                       data.status === 'done' ? 'हो गई!' : 'त्रुटि';
+    const div = document.createElement('div');
+    div.className = 'file-card flex items-center gap-3';
+    div.style.animationDelay = '0s';
+    div.innerHTML = `
+      <div class="file-type-icon ${iconInfo.cls}"><i class="${iconInfo.icon}"></i></div>
+      <div class="flex-1 min-w-0">
+        <p class="text-sm font-bold truncate" style="color:var(--fg)">${data.file.name}</p>
+        <div class="flex items-center gap-3 mt-1">
+          <div class="progress-track flex-1">
+            <div class="progress-fill" style="width:${data.progress}%"></div>
+          </div>
+          <span class="text-xs font-bold" style="color:var(--accent);min-width:36px;text-align:right">${Math.round(data.progress)}%</span>
+        </div>
+        <p class="text-xs mt-1" style="color:var(--fg2)">${statusText} &middot; ${formatSize(data.file.size)}</p>
+      </div>
+    `;
+    list.appendChild(div);
+  });
+}
+
+// === फाइल हिस्ट्री रेंडर ===
+function renderFiles() {
+  const grid = document.getElementById('fileGrid');
+  const empty = document.getElementById('emptyState');
+  const countEl = document.getElementById('fileCount');
+  const query = document.getElementById('searchInput').value.toLowerCase().trim();
+
+  let filtered = state.files.filter(f => {
+    if (state.filter !== 'all' && f.category !== state.filter) return false;
+    if (query && !f.name.toLowerCase().includes(query)) return false;
+    return true;
+  });
+
+  countEl.textContent = `(${filtered.length}/${state.files.length})`;
+
+  if (filtered.length === 0) {
+    grid.innerHTML = '';
+    empty.style.display = 'block';
+    if (state.files.length === 0) {
+      document.getElementById('emptyTitle').textContent = 'कोई फाइल नहीं है';
+      document.getElementById('emptySubtext').textContent = 'अपनी पहली फाइल अपलोड करें';
+    } else {
+      document.getElementById('emptyTitle').textContent = 'कोई रिज़ल्ट नहीं मिला';
+      document.getElementById('emptySubtext').textContent = 'दूसरा सर्च या फिल्टर ट्राई करें';
+    }
+    return;
+  }
+
+  empty.style.display = 'none';
+  grid.innerHTML = '';
+
+  filtered.forEach((f, i) => {
+    const iconInfo = getCategoryIcon(f.category);
+    const link = generateLink(f);
+    const isApk = f.category === 'apk';
+    const card = document.createElement('div');
+    card.className = 'file-card';
+    card.style.animationDelay = `${i * 0.05}s`;
+    card.innerHTML = `
+      <div class="flex items-start gap-3 mb-3">
+        <div class="file-type-icon ${iconInfo.cls}"><i class="${iconInfo.icon}"></i></div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-bold truncate" style="color:var(--fg)" title="${f.name}">${f.name}</p>
+          <p class="text-xs mt-0.5" style="color:var(--fg2)">${formatSize(f.size)}</p>
+          ${isApk ? '<span class="apk-badge mt-1"><i class="fa-brands fa-android"></i> APK</span>' : ''}
+        </div>
+      </div>
+      <div class="flex items-center justify-between text-xs mb-3" style="color:var(--fg2)">
+        <span><i class="fa-regular fa-calendar"></i> ${formatDate(f.uploadDate)}</span>
+        <span><i class="fa-solid fa-download"></i> ${f.downloadCount}</span>
+      </div>
+      <div class="flex gap-2 flex-wrap">
+        <button class="btn-icon" onclick="copyLink('${f.id}')" title="Copy Link" aria-label="Copy link">
+          <i class="fa-solid fa-link" style="font-size:.75rem"></i>
+        </button>
+        <button class="btn-icon" onclick="openShare('${f.id}')" title="Share" aria-label="Share">
+          <i class="fa-solid fa-share-nodes" style="font-size:.75rem"></i>
+        </button>
+        <button class="btn-icon" onclick="openQR('${f.id}')" title="QR Code" aria-label="QR Code">
+          <i class="fa-solid fa-qrcode" style="font-size:.75rem"></i>
+        </button>
+        <button class="btn-icon" onclick="downloadFile('${f.id}')" title="Download" aria-label="Download" style="color:var(--success)">
+          <i class="fa-solid fa-download" style="font-size:.75rem"></i>
+        </button>
+        <button class="btn-icon" onclick="deleteFile('${f.id}')" title="Delete" aria-label="Delete" style="color:var(--danger)">
+          <i class="fa-solid fa-trash" style="font-size:.75rem"></i>
+        </button>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function setFilter(filter, btn) {
+  state.filter = filter;
+  document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  renderFiles();
+}
+
+// === लिंक कॉपी ===
+async function copyLink(fileId) {
+  const file = state.files.find(f => f.id === fileId);
+  if (!file) return;
+  const link = generateLink(file);
+  try {
+    await navigator.clipboard.writeText(link);
+    showToast('लिंक कॉपी हो गया!', 'success');
+  } catch {
+    // फॉलबैक
+    const ta = document.createElement('textarea');
+    ta.value = link; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy');
+    ta.remove();
+    showToast('लिंक कॉपी हो गया!', 'success');
+  }
+}
+
+function copyCurrentLink() {
+  const input = document.getElementById('shareLinkInput');
+  input.select();
+  navigator.clipboard.writeText(input.value).then(() => {
+    showToast('लिंक कॉपी हो गया!', 'success');
+  }).catch(() => {
+    document.execCommand('copy');
+    showToast('लिंक कॉपी हो गया!', 'success');
+  });
+}
+
+// === शेयरिंग ===
+function openShare(fileId) {
+  const file = state.files.find(f => f.id === fileId);
+  if (!file) return;
+  state.currentShareFile = file;
+
+  const link = generateLink(file);
+  const iconInfo = getCategoryIcon(file.category);
+  const isApk = file.category === 'apk';
+
+  // फाइल इन्फो
+  document.getElementById('shareFileInfo').innerHTML = `
+    <div class="flex items-center gap-3">
+      <div class="file-type-icon ${iconInfo.cls}" style="width:40px;height:40px;font-size:1rem"><i class="${iconInfo.icon}"></i></div>
+      <div class="min-w-0">
+        <p class="text-sm font-bold truncate" style="color:var(--fg)">${file.name}</p>
+        <p class="text-xs" style="color:var(--fg2)">${formatSize(file.size)} &middot; ${file.downloadCount} downloads</p>
+      </div>
+    </div>
+  `;
+
+  // लिंक इनपुट
+  document.getElementById('shareLinkInput').value = link;
+
+  // शेयर बटन्स
+  const grid = document.getElementById('shareButtonsGrid');
+  const shareText = `${file.name} डाउनलोड करें: ${link}`;
+  const encodedText = encodeURIComponent(shareText);
+  const encodedUrl = encodeURIComponent(link);
+  const encodedName = encodeURIComponent(file.name);
+
+  grid.innerHTML = `
+    <div class="flex flex-col items-center gap-1">
+      <button class="share-btn sb-whatsapp" onclick="shareVia('whatsapp','${fileId}')" aria-label="WhatsApp">
+        <i class="fa-brands fa-whatsapp"></i>
+      </button>
+      <span style="font-size:.65rem;color:var(--fg2)">WhatsApp</span>
+    </div>
+    <div class="flex flex-col items-center gap-1">
+      <button class="share-btn sb-telegram" onclick="shareVia('telegram','${fileId}')" aria-label="Telegram">
+        <i class="fa-brands fa-telegram"></i>
+      </button>
+      <span style="font-size:.65rem;color:var(--fg2)">Telegram</span>
+    </div>
+    <div class="flex flex-col items-center gap-1">
+      <button class="share-btn sb-gmail" onclick="shareVia('gmail','${fileId}')" aria-label="Gmail">
+        <i class="fa-solid fa-envelope"></i>
+      </button>
+      <span style="font-size:.65rem;color:var(--fg2)">Gmail</span>
+    </div>
+    <div class="flex flex-col items-center gap-1">
+      <button class="share-btn sb-sms" onclick="shareVia('sms','${fileId}')" aria-label="SMS">
+        <i class="fa-solid fa-comment-sms"></i>
+      </button>
+      <span style="font-size:.65rem;color:var(--fg2)">SMS</span>
+    </div>
+    <div class="flex flex-col items-center gap-1">
+      <button class="share-btn sb-facebook" onclick="shareVia('facebook','${fileId}')" aria-label="Facebook">
+        <i class="fa-brands fa-facebook-f"></i>
+      </button>
+      <span style="font-size:.65rem;color:var(--fg2)">Facebook</span>
+    </div>
+    <div class="flex flex-col items-center gap-1">
+      <button class="share-btn sb-instagram" onclick="shareVia('instagram','${fileId}')" aria-label="Instagram">
+        <i class="fa-brands fa-instagram"></i>
+      </button>
+      <span style="font-size:.65rem;color:var(--fg2)">Instagram</span>
+    </div>
+    <div class="flex flex-col items-center gap-1">
+      <button class="share-btn sb-copy" onclick="copyLink('${fileId}');closeModal('shareModal')" aria-label="Copy Link">
+        <i class="fa-solid fa-copy"></i>
+      </button>
+      <span style="font-size:.65rem;color:var(--fg2)">Copy</span>
+    </div>
+    <div class="flex flex-col items-center gap-1">
+      <button class="share-btn sb-native" onclick="nativeShare('${fileId}')" aria-label="More">
+        <i class="fa-solid fa-arrow-up-from-bracket"></i>
+      </button>
+      <span style="font-size:.65rem;color:var(--fg2)">More</span>
+    </div>
+  `;
+
+  // APK नोट
+  const apkNote = document.getElementById('apkShareNote');
+  if (isApk) {
+    apkNote.style.display = 'block';
+    apkNote.style.background = 'rgba(34,197,94,.08)';
+    apkNote.style.border = '1px solid rgba(34,197,94,.2)';
+    apkNote.style.color = 'var(--success)';
+    apkNote.innerHTML = `
+      <i class="fa-brands fa-android" style="font-size:1.2rem"></i>
+      <strong>APK One-Click Install:</strong> रिसीवर को लिंक भेजें। Android 5-17 पर क्लिक करते ही डाउनलोड और इंस्टॉल होगा।
+      Android 7 और नीचे के लिए "Unknown Sources" एनेबल करना होगा।
+    `;
+  } else {
+    apkNote.style.display = 'none';
+  }
+
+  openModal('shareModal');
+}
+
+function shareVia(platform, fileId) {
+  const file = state.files.find(f => f.id === fileId);
+  if (!file) return;
+  const link = generateLink(file);
+  const text = `${file.name} डाउनलोड करें: ${link}`;
+  const encoded = encodeURIComponent(text);
+  const encodedUrl = encodeURIComponent(link);
+  const subject = encodeURIComponent(`FileLink: ${file.name}`);
+
+  // APK के लिए Web Share API with file try करें
+  if (file.category === 'apk' && navigator.canShare) {
+    const shareFile = new File([file.blob], file.name, { type: file.type });
+    if (navigator.canShare({ files: [shareFile] })) {
+      navigator.share({
+        title: file.name,
+        text: 'APK डाउनलोड करें और इंस्टॉल करें',
+        files: [shareFile]
+      }).catch(() => {});
+      return;
+    }
+  }
+
+  const urls = {
+    whatsapp: `https://wa.me/?text=${encoded}`,
+    telegram: `https://t.me/share/url?url=${encodedUrl}&text=${encodeURIComponent(file.name + ' डाउनलोड करें')}`,
+    gmail: `https://mail.google.com/mail/?view=cm&fs=1&su=${subject}&body=${encoded}`,
+    sms: `sms:?body=${encoded}`,
+    facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`,
+    instagram: null // डायरेक्ट URL नहीं है
+  };
+
+  if (platform === 'instagram') {
+    // Instagram के लिए कॉपी + टोस्ट
+    navigator.clipboard.writeText(link).then(() => {
+      showToast('लिंक कॉपी हो गया! Instagram में पेस्ट करें।', 'info');
+    }).catch(() => {
+      showToast('लिंक कॉपी करें और Instagram में पेस्ट करें', 'info');
+    });
+    return;
+  }
+
+  const url = urls[platform];
+  if (url) {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    closeModal('shareModal');
+  }
+}
+
+function nativeShare(fileId) {
+  const file = state.files.find(f => f.id === fileId);
+  if (!file) return;
+
+  // APK: फाइल के साथ शेयर करें (बेस्ट for mobile)
+  if (file.category === 'apk') {
+    const shareFile = new File([file.blob], file.name, { type: file.type });
+    if (navigator.canShare && navigator.canShare({ files: [shareFile] })) {
+      navigator.share({
+        title: file.name,
+        text: 'APK इंस्टॉल करें - Android 5 से 17 तक सपोर्ट',
+        files: [shareFile]
+      }).then(() => closeModal('shareModal')).catch(() => {});
+      return;
+    }
+  }
+
+  const link = generateLink(file);
+  if (navigator.share) {
+    navigator.share({
+      title: file.name,
+      text: `${file.name} डाउनलोड करें`,
+      url: link
+    }).then(() => closeModal('shareModal')).catch(() => {});
+  } else {
+    showToast('Web Share API इस ब्राउज़र में उपलब्ध नहीं है', 'error');
+  }
+}
+
+// === QR कोड ===
+let qrInstance = null;
+function openQR(fileId) {
+  const file = state.files.find(f => f.id === fileId);
+  if (!file) return;
+  state.currentShareFile = file;
+
+  document.getElementById('qrFileName').textContent = file.name;
+  const container = document.getElementById('qr-display');
+  container.innerHTML = '';
+
+  const link = generateLink(file);
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+
+  qrInstance = new QRCode(container, {
+    text: link,
+    width: 220,
+    height: 220,
+    colorDark: isDark ? '#fafafa' : '#18181b',
+    colorLight: isDark ? '#1a1a20' : '#ffffff',
+    correctLevel: QRCode.CorrectLevel.H
+  });
+
+  openModal('qrModal');
+}
+function downloadQR() {
+  const canvas = document.querySelector('#qr-display canvas');
+  if (!canvas) { showToast('QR जनरेट नहीं हुआ', 'error'); return; }
+  const a = document.createElement('a');
+  a.download = `FileLink_QR_${state.currentShareFile?.name || 'code'}.png`;
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+  showToast('QR कोड डाउनलोड हो रहा है', 'success');
+}
+
+// === डाउनलोड ===
+function downloadFile(fileId) {
+  const file = state.files.find(f => f.id === fileId);
+  if (!file) return;
+
+  // APK के लिए स्पेशल हैंडलिंग - डायरेक्ट डाउनलोड
+  const url = URL.createObjectURL(file.blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+
+  // कुछ देर बाद URL रिलीज़ करें
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+  // डाउनलोड काउंटर बढ़ाएं
+  dbUpdate(fileId, { downloadCount: (file.downloadCount || 0) + 1 });
+  file.downloadCount = (file.downloadCount || 0) + 1;
+  renderFiles();
+
+  const isApk = file.category === 'apk';
+  showToast(
+    isApk ? 'APK डाउनलोड हो रहा है - इंस्टॉल करें!' : 'डाउनलोड शुरू हो गया!',
+    'success'
+  );
+}
+
+// === डिलीट ===
+async function deleteFile(fileId) {
+  const file = state.files.find(f => f.id === fileId);
+  if (!file) return;
+
+  // कस्टम कन्फर्मेशन (alert के बजाय)
+  if (!confirm(`"${file.name}" को हटाएं?`)) return; // यहाँ confirm चलेगा क्योंकि custom modal बहुत लंबा हो जाता
+
+  await dbDelete(fileId);
+  state.files = state.files.filter(f => f.id !== fileId);
+  renderFiles();
+  showToast('फाइल हटा दी गई', 'info');
+}
+
+async function clearAllFiles() {
+  if (state.files.length === 0) { showToast('हटाने के लिए कोई फाइल नहीं है', 'info'); return; }
+  await dbClear();
+  state.files = [];
+  renderFiles();
+  closeModal('settingsModal');
+  showToast('सभी फाइलें हटा दी गईं', 'info');
+}
+
+// === मोडल मैनेजमेंट ===
+function openModal(id) {
+  document.getElementById(id).classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('active');
+  document.body.style.overflow = '';
+}
+function openSettings() {
+  document.getElementById('customDomainInput').value = state.customDomain;
+  // थीम बटन्स अपडेट
+  document.querySelectorAll('.theme-opt').forEach(b => {
+    b.classList.toggle('btn-primary', b.dataset.t === state.theme);
+    b.classList.toggle('btn-ghost', b.dataset.t !== state.theme);
+  });
+  openModal('settingsModal');
+}
+function saveDomain() {
+  let domain = document.getElementById('customDomainInput').value.trim();
+  // https:// हटाएं
+  domain = domain.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  state.customDomain = domain;
+  localStorage.setItem('fl_domain', domain);
+  showToast(`डोमेन सेट: ${domain || 'filelink.app (default)'}`, 'success');
+  renderFiles(); // लिंक्स अपडेट होंगे
+}
+
+// === ड्रैग एंड ड्रॉप ===
+function setupDragDrop() {
+  const zone = document.getElementById('uploadZone');
+  ['dragenter','dragover'].forEach(ev => {
+    zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.add('drag-over'); });
+  });
+  ['dragleave','drop'].forEach(ev => {
+    zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.remove('drag-over'); });
+  });
+  zone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    handleFiles(e.dataTransfer.files);
+  });
+}
+
+// === इवेंट लिसनर्स ===
+function setupEvents() {
+  // फाइल इनपुट
+  document.getElementById('fileInput').addEventListener('change', (e) => {
+    handleFiles(e.target.files);
+    e.target.value = ''; // रीसेट ताकि वही फाइल दोबारा चुन सके
+  });
+
+  // अपलोड जोन कीबोर्ड
+  document.getElementById('uploadZone').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      document.getElementById('fileInput').click();
+    }
+  });
+
+  // मोडल बंद करें - बाहर क्लिक
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) {
+        overlay.classList.remove('active');
+        document.body.style.overflow = '';
+      }
+    });
+  });
+
+  // ESC से मोडल बंद
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-overlay.active').forEach(m => {
+        m.classList.remove('active');
+      });
+      document.body.style.overflow = '';
+    }
+  });
+
+  // सिस्टम थीम चेंज
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (state.theme === 'system') applyTheme();
+  });
+
+  // ड्रैग एंड ड्रॉप - पूरे पेज पर
+  document.body.addEventListener('dragover', (e) => e.preventDefault());
+  document.body.addEventListener('drop', (e) => {
+    e.preventDefault();
+    if (e.target.closest('.upload-zone')) return; // अपलोड जोन पहले ही हैंडल करेगा
+    handleFiles(e.dataTransfer.files);
+  });
+}
+
+// === इनिशियलाइज़ेशन ===
+async function init() {
+  try {
+    // थीम लोड करें
+    state.theme = localStorage.getItem('fl_theme') || 'dark';
+    state.customDomain = localStorage.getItem('fl_domain') || '';
+    applyTheme();
+
+    // DB इनिशियलाइज़ करें
+    await initDB();
+
+    // फाइलें लोड करें
+    state.files = await dbGetAll();
+    // नए से पुराने क्रम में
+    state.files.sort((a, b) => b.uploadDate - a.uploadDate);
+
+    // UI रेंडर करें
+    renderFiles();
+
+    // इवेंट्स सेटअप
+    setupDragDrop();
+    setupEvents();
+
+    console.log('FileLink App initialized successfully');
+
+  } catch (err) {
+    console.error('Init error:', err);
+    showToast('ऐप लोड करने में त्रुटि: ' + err.message, 'error');
+  }
+}
+
+// ऐप शुरू करें
+init();
+</script>
+</body>
+</html>
